@@ -503,6 +503,70 @@ fn semantic_generation_uses_exact_per_source_core_aggregates_without_candidate_t
 }
 
 #[test]
+fn incremental_delta_manifest_accepts_verified_generation_identity() -> Result<()> {
+    let fixture = Fixture::new(1)?;
+    let root = fixture.data_root.join("index-incremental-delta");
+    let fixture_source = &fixture.sources[0];
+
+    let mut initial = GenerationWriter::open(&root, WriterOptions::default())?
+        .into_writer()
+        .map_err(crate::committed_generation_recovery_error)?;
+    initial.begin_source(fixture_source.source.clone())?;
+    initial.add_core_record(fixture.record(0, 1, "initial")?)?;
+    let initial_observation = SourceObservation::new(
+        fixture_source.source.clone(),
+        "fixture-incremental-initial",
+        b"incremental-initial".to_vec(),
+    )?;
+    initial.certify_source(CertifiedSource::certify(
+        initial_observation.clone(),
+        initial_observation,
+        "fixture-parser-v1",
+        [1; 32],
+        ScannedSourceCounts {
+            complete_records: 1,
+            retained_records: 1,
+            indexed_documents: 1,
+            certified_bytes: 50,
+            ..ScannedSourceCounts::default()
+        },
+    )?)?;
+    initial.commit(|_| true)?;
+
+    let mut incremental = GenerationWriter::open(&root, WriterOptions::default())?
+        .into_writer()
+        .map_err(crate::committed_generation_recovery_error)?;
+    incremental.begin_source(fixture_source.source.clone())?;
+    incremental.add_core_record(fixture.record(0, 1, "initial")?)?;
+    incremental.add_core_record(fixture.record(0, 2, "appended")?)?;
+    let incremental_observation = SourceObservation::new(
+        fixture_source.source.clone(),
+        "fixture-incremental-appended",
+        b"incremental-appended".to_vec(),
+    )?;
+    incremental.certify_source(CertifiedSource::certify(
+        incremental_observation.clone(),
+        incremental_observation,
+        "fixture-parser-v1",
+        [1; 32],
+        ScannedSourceCounts {
+            complete_records: 2,
+            retained_records: 2,
+            indexed_documents: 2,
+            certified_bytes: 100,
+            ..ScannedSourceCounts::default()
+        },
+    )?)?;
+    incremental.commit(|_| true)?;
+
+    let index = VerifiedIndex::open(&root)?;
+    assert_ne!(index.manifest().generation_id()?, index.generation_id());
+    let generation = SourceBackedSemanticGeneration::from_verified_index(&index)?;
+    assert_eq!(generation.core_generation_id, index.generation_id());
+    Ok(())
+}
+
+#[test]
 fn retrieval_excluded_events_never_enter_the_source_backed_semantic_projection() -> Result<()> {
     let fixture = Fixture::new(1)?;
     let mut excluded = fixture.record(0, 1, "retrieval payload must not embed")?;
