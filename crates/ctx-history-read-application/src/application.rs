@@ -73,7 +73,7 @@ impl<'index> PinnedHistoryQuery<'index> {
             semantic_port,
         )?;
         let work = ranked_collection.work;
-        let (collection, presentations) = hydrate_ranked_search_collection(
+        let (mut collection, mut presentations) = hydrate_ranked_search_collection(
             self.index,
             ranked_collection,
             &NormalizedSearchQuery::from_request(&request),
@@ -86,12 +86,51 @@ impl<'index> PinnedHistoryQuery<'index> {
                 SearchFailurePhase::ResultProjection,
             )
         })?;
+        for hit in &mut collection.result_window.hits {
+            self.index
+                .project_logical_event_session(&mut hit.event)
+                .map_err(|error| {
+                    ObservedSearchExecutionError::new(
+                        error.into(),
+                        work,
+                        SearchFailurePhase::ResultProjection,
+                    )
+                })?;
+        }
+        for presentation in &mut presentations {
+            if let Some(passage) = &mut presentation.semantic_passage {
+                for citation in &mut passage.citations {
+                    self.index
+                        .project_logical_event_session(&mut citation.event)
+                        .map_err(|error| {
+                            ObservedSearchExecutionError::new(
+                                error.into(),
+                                work,
+                                SearchFailurePhase::ResultProjection,
+                            )
+                        })?;
+                }
+            }
+        }
         Ok(SearchQueryResult {
             request,
             filters,
             collection,
             presentations,
         })
+    }
+
+    /// Executes a query for an outer process that does not need the internal
+    /// work receipt. The daemon uses this boundary to keep its IPC adapter
+    /// independent from CLI observation details.
+    pub fn search_for_daemon<P: HistorySemanticPort>(
+        &self,
+        plan: PlannedSearch,
+        active_session: Option<&ActiveSessionExclusion>,
+        semantic_port: &P,
+    ) -> anyhow::Result<SearchQueryResult> {
+        self.search(plan, active_session, semantic_port)
+            .map_err(|error| anyhow::anyhow!("{}", error.error))
     }
 }
 

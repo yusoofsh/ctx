@@ -11,12 +11,16 @@ fn committed_generation_recovery_error(
 
 mod attribution_maintenance;
 mod composition;
-pub use attribution_maintenance::attribution_maintenance_status;
+pub use attribution_maintenance::{
+    attribution_maintenance_status, persistent_daemon_owner_is_active,
+};
 pub use composition::{install_host, DaemonCliHost, DaemonConfig, DaemonMode, DaemonRuntimeConfig};
 pub use ctx_daemon_application::DaemonDiagnosticSnapshot;
 pub use ctx_daemon_application::DaemonHostRunRequest;
 pub use ctx_daemon_runtime::apply_supervisor_environment_handoff;
-pub use ctx_daemon_runtime::{record_attribution_maintenance, AttributionMaintenanceStatus};
+pub use ctx_daemon_runtime::{
+    record_attribution_maintenance, AttributionMaintenanceStatus, DaemonLock,
+};
 pub use ctx_daemon_service::{
     CoreGenerationPublished, DaemonConfigSnapshot, DaemonUpgradePorts, SemanticFailureClass,
 };
@@ -326,7 +330,9 @@ pub use semantic_completion::{
     SemanticCompletionError,
 };
 mod query_service;
-pub use ctx_daemon_service::{daemon_query_request, DAEMON_SEMANTIC_QUERY_SCHEMA_VERSION};
+pub use ctx_daemon_service::{
+    daemon_query_request, daemon_source_refresh_request, DAEMON_SEMANTIC_QUERY_SCHEMA_VERSION,
+};
 pub use query_service::{wait_for_daemon_query_service, wait_for_daemon_query_service_cancellable};
 mod daemon;
 mod paths_status;
