@@ -686,8 +686,8 @@ fn prompt_connect(sandbox: &Sandbox, endpoint: &str, input: &[u8]) -> std::proce
                 &mut master_fd,
                 &mut slave_fd,
                 std::ptr::null_mut(),
-                std::ptr::null(),
-                std::ptr::null(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
             )
         },
         0
