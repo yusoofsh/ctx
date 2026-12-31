@@ -22,7 +22,7 @@ pub(super) fn initial_search_observation() -> SearchExecutionObservation {
     }
 }
 
-fn search_refresh_status(status: &str) -> SearchRefreshStatus {
+pub(super) fn search_refresh_status(status: &str) -> SearchRefreshStatus {
     match status {
         "existing_generation" => SearchRefreshStatus::ExistingGeneration,
         "daemon_background" => SearchRefreshStatus::DaemonBackground,
@@ -96,6 +96,7 @@ pub(super) fn search_existing_generation_with_port<P: HistorySemanticPort>(
         generation_read(
             index.take().expect("generation port is invoked once"),
             request,
+            Some(data_root),
         )
     };
     let result = ctx_history_read_application::execute_search_observed(
